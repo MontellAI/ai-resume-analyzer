@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Resume Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09090f;
+    --surface: #0f0f1a;
+    --border: #1e1e30;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --accent: #7b5cf0;
+    --accent2: #4af0c4;
+    --accent3: #f05c7b;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 300;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(123,92,240,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,92,240,0.025) 1px, transparent 1px);
+    background-size: 52px 52px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px;
+    position: relative;
+    z-index: 1;
+  }
+
+  nav {
+    padding: 24px 0;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(9,9,15,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  nav .inner { display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 0.08em; }
+  .logo span { color: var(--muted); }
+  nav a { font-family: var(--mono); font-size: 12px; color: var(--muted); text-decoration: none; letter-spacing: 0.06em; transition: color 0.2s; margin-left: 32px; }
+  nav a:hover { color: var(--accent); }
+
+  .hero { padding: 100px 0 80px; }
+
+  .eyebrow { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 24px; }
+  .eyebrow::before { content: '//'; margin-right: 8px; color: var(--muted); }
+
+  h1 { font-family: var(--display); font-size: clamp(48px, 7vw, 88px); font-weight: 800; line-height: 1.0; letter-spacing: -0.02em; margin-bottom: 8px; }
+  h1 .dim { color: var(--muted); }
+  h1 .hi { color: var(--accent); }
+
+  .hero-sub { font-family: var(--sans); font-size: 18px; color: var(--muted); max-width: 580px; margin: 28px 0 48px; font-weight: 300; line-height: 1.8; }
+  .hero-sub strong { color: var(--text); font-weight: 500; }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 48px; }
+  .tag { font-family: var(--mono); font-size: 11px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 2px; color: var(--muted); letter-spacing: 0.04em; }
+  .tag.hi { border-color: rgba(123,92,240,0.4); color: var(--accent); }
+  .tag.hi2 { border-color: rgba(74,240,196,0.3); color: var(--accent2); }
+
+  .hero-img { width: 100%; border-radius: 4px; border: 1px solid var(--border); display: block; margin-top: 64px; cursor: pointer; transition: border-color 0.3s; }
+  .hero-img:hover { border-color: rgba(123,92,240,0.4); }
+
+  section { padding: 80px 0; border-top: 1px solid var(--border); }
+
+  .section-label { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 40px; display: flex; align-items: center; gap: 12px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  h2 { font-family: var(--display); font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -0.01em; margin-bottom: 20px; line-height: 1.2; }
+  h2 .accent { color: var(--accent); }
+  h2 .accent2 { color: var(--accent2); }
+
+  p.body { color: var(--muted); max-width: 640px; font-size: 16px; line-height: 1.85; }
+  p.body strong { color: var(--text); font-weight: 500; }
+
+  /* Pipeline flow */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 48px 0 32px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .pipe-step {
+    flex-shrink: 0;
+    text-align: center;
+    padding: 20px 20px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    min-width: 130px;
+    background: var(--surface);
+  }
+  .pipe-step .icon { font-size: 20px; margin-bottom: 8px; }
+  .pipe-step .name { font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; color: var(--text); display: block; }
+  .pipe-step .sub { font-size: 11px; color: var(--muted); margin-top: 4px; display: block; }
+  .pipe-step.highlight { border-color: rgba(123,92,240,0.5); background: rgba(123,92,240,0.08); }
+  .pipe-step.highlight .name { color: #a88af0; }
+  .pipe-arrow { flex-shrink: 0; color: var(--muted); font-size: 18px; padding: 0 8px; }
+
+  /* Screenshot grid */
+  .screenshot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 48px; }
+  .screenshot-item { position: relative; cursor: pointer; overflow: hidden; border-radius: 4px; border: 1px solid var(--border); transition: border-color 0.3s; }
+  .screenshot-item:hover { border-color: rgba(123,92,240,0.4); }
+  .screenshot-item img { width: 100%; display: block; transition: transform 0.4s ease; }
+  .screenshot-item:hover img { transform: scale(1.02); }
+  .screenshot-caption { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: linear-gradient(transparent, rgba(9,9,15,0.95)); font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+  .screenshot-item.wide { grid-column: span 2; }
+
+  /* Stack grid */
+  .stack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-top: 40px; }
+  .stack-item { padding: 20px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
+  .stack-item .layer { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+  .stack-item .tool { font-family: var(--display); font-size: 18px; font-weight: 600; color: var(--text); }
+  .stack-item .desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .stack-item.a1 { border-color: rgba(123,92,240,0.25); }
+  .stack-item.a2 { border-color: rgba(74,240,196,0.2); }
+
+  /* Lessons */
+  .lessons { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px; }
+  .lesson { padding: 24px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
+  .lesson-num { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 12px; }
+  .lesson h3 { font-family: var(--display); font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .lesson p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+  /* Lightbox */
+  .lightbox { display: none; position: fixed; inset: 0; background: rgba(9,9,15,0.96); z-index: 1000; align-items: center; justify-content: center; padding: 32px; cursor: pointer; backdrop-filter: blur(8px); }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 4px; border: 1px solid var(--border); box-shadow: 0 0 80px rgba(123,92,240,0.15); }
+  .lightbox-close { position: absolute; top: 24px; right: 32px; font-family: var(--mono); font-size: 13px; color: var(--muted); cursor: pointer; }
+
+  footer { padding: 48px 0; border-top: 1px solid var(--border); }
+  .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  footer p { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+  .footer-links { display: flex; gap: 24px; }
+  .footer-links a { font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: none; letter-spacing: 0.06em; transition: color 0.2s; }
+  .footer-links a:hover { color: var(--accent); }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  .hero > * { animation: fadeUp 0.6s ease both; }
+  .hero .eyebrow { animation-delay: 0.1s; }
+  .hero h1 { animation-delay: 0.2s; }
+  .hero .hero-sub { animation-delay: 0.3s; }
+  .hero .tag-row { animation-delay: 0.4s; }
+
+  @media (max-width: 640px) {
+    .screenshot-grid { grid-template-columns: 1fr; }
+    .screenshot-item.wide { grid-column: span 1; }
+    .lessons { grid-template-columns: 1fr; }
+    .pipeline { flex-direction: column; }
+    .pipe-arrow { transform: rotate(90deg); }
+    nav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <div class="inner">
+      <div class="logo">resume<span>.</span>analyzer <span>/ v1.0</span></div>
+      <div class="links">
+        <a href="#overview">Overview</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#stack">Stack</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+
+  <section class="hero" style="border-top:none; padding-top:80px;" id="overview">
+    <div class="eyebrow">Project — NLP + LLM Engineering</div>
+    <h1><span class="hi">AI Resume</span><br><span class="dim">Analyzer</span></h1>
+    <p class="hero-sub">
+      Resume feedback that's actually specific. Uses <strong>spaCy NER</strong> to extract skills and experience,
+      <strong>FAISS semantic search</strong> to match against job requirements, and
+      <strong>GPT-4</strong> to generate ranked, gap-specific improvement suggestions.
+    </p>
+    <div class="tag-row">
+      <span class="tag hi">spaCy NLP</span>
+      <span class="tag hi">GPT-4</span>
+      <span class="tag hi">FAISS</span>
+      <span class="tag hi2">NER</span>
+      <span class="tag hi2">Semantic Search</span>
+      <span class="tag">OpenAI API</span>
+      <span class="tag">Document Parsing</span>
+      <span class="tag">Streamlit</span>
+      <span class="tag">Python</span>
+    </div>
+    <img src="assets/Architecture.jpeg" alt="AI Resume Analyzer Architecture" class="hero-img" onclick="openLightbox(this.src)">
+  </section>
+
+  <section id="pipeline">
+    <div class="section-label">01 — How It Works</div>
+    <h2>Extract → Analyze → <span class="accent2">Improve</span></h2>
+    <p class="body">
+      Three-stage pipeline. Every step is traceable — you can see which documents were parsed,
+      which skills were detected, and exactly which job keywords are missing.
+      No black-box output. <strong>The LLM only generates feedback after the NLP layer has done the extraction.</strong>
+    </p>
+
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="icon">📄</div>
+        <span class="name">UPLOAD</span>
+        <span class="sub">PDF / DOCX</span>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="icon">✂️</div>
+        <span class="name">TEXT EXTRACT</span>
+        <span class="sub">PyMuPDF / docx</span>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step highlight">
+        <div class="icon">🔬</div>
+        <span class="name">NLP DETECTION</span>
+        <span class="sub">spaCy NER</span>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="icon">🎯</div>
+        <span class="name">JOB MATCHING</span>
+        <span class="sub">FAISS semantic</span>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="icon">💡</div>
+        <span class="name">FEEDBACK</span>
+        <span class="sub">GPT-4 ranked</span>
+      </div>
+    </div>
+
+    <img src="assets/Resume_Analysis_Pipeline.jpeg" alt="Resume Analysis Pipeline" style="width:100%; border-radius:4px; border:1px solid var(--border); cursor:pointer;" onclick="openLightbox(this.src)">
+  </section>
+
+  <section id="screenshots">
+    <div class="section-label">02 — Interface</div>
+    <h2>Every view is <span class="accent">functional</span>,<br>not decorative</h2>
+    <p class="body">
+      Each screen surfaces something useful: extracted skills with confidence scores,
+      a side-by-side gap view against the job, section-level scoring, and
+      a feedback panel with ranked improvement priorities.
+    </p>
+
+    <div class="screenshot-grid">
+      <div class="screenshot-item wide">
+        <img src="assets/Resume_Dashboard.jpeg" alt="Resume Dashboard" onclick="openLightbox(this.src)">
+        <div class="screenshot-caption">resume_dashboard — extracted skills + match analysis overview</div>
+      </div>
+      <div class="screenshot-item">
+        <img src="assets/Skill_Extraction_View.jpeg" alt="Skill Extraction View" onclick="openLightbox(this.src)">
+        <div class="screenshot-caption">skill_extraction — NER output with mention frequency + confidence</div>
+      </div>
+      <div class="screenshot-item">
+        <img src="assets/Resume_Comparison_View.jpeg" alt="Resume Comparison View" onclick="openLightbox(this.src)">
+        <div class="screenshot-caption">job_comparison — candidate vs. requirements side by side</div>
+      </div>
+      <div class="screenshot-item wide">
+        <img src="assets/LLM_Feedback_Output.jpeg" alt="LLM Feedback Output" onclick="openLightbox(this.src)">
+        <div class="screenshot-caption">llm_feedback — GPT-4 improvement suggestions ranked by priority + keyword gaps</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="stack">
+    <div class="section-label">03 — Tech Stack</div>
+    <h2>The <span class="accent">stack</span></h2>
+    <div class="stack-grid">
+      <div class="stack-item a1">
+        <div class="layer">NLP</div>
+        <div class="tool">spaCy</div>
+        <div class="desc">NER, entity extraction, skill ontology matching</div>
+      </div>
+      <div class="stack-item a1">
+        <div class="layer">LLM</div>
+        <div class="tool">GPT-4</div>
+        <div class="desc">Feedback generation, gap analysis, section scoring</div>
+      </div>
+      <div class="stack-item a2">
+        <div class="layer">Vector Search</div>
+        <div class="tool">FAISS</div>
+        <div class="desc">Semantic resume-to-job similarity matching</div>
+      </div>
+      <div class="stack-item">
+        <div class="layer">Document Parsing</div>
+        <div class="tool">PyMuPDF + docx</div>
+        <div class="desc">Multi-column PDF handling, table extraction</div>
+      </div>
+      <div class="stack-item">
+        <div class="layer">Frontend</div>
+        <div class="tool">Streamlit</div>
+        <div class="desc">File upload, progress bars, comparison views</div>
+      </div>
+      <div class="stack-item">
+        <div class="layer">Language</div>
+        <div class="tool">Python 3.10</div>
+        <div class="desc">Type hints, async, modular pipeline architecture</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-label">04 — What I Learned</div>
+    <h2>Honest <span class="accent">takeaways</span></h2>
+    <div class="lessons">
+      <div class="lesson">
+        <div class="lesson-num">01</div>
+        <h3>PDF parsing is messier than it looks</h3>
+        <p>Multi-column PDFs, headers as text blocks, and table-formatted skills sections all break naive text extraction. Switched from pdfplumber to PyMuPDF's dict-mode extraction to handle block ordering correctly.</p>
+      </div>
+      <div class="lesson">
+        <div class="lesson-num">02</div>
+        <h3>spaCy NER needs a domain-specific ontology</h3>
+        <p>Out-of-the-box spaCy doesn't know "LangChain" or "FAISS" are skills. Built a curated skill ontology of ~50 technical terms to run alongside NER — mention frequency turned out to be a better confidence signal than NER probability scores alone.</p>
+      </div>
+      <div class="lesson">
+        <div class="lesson-num">03</div>
+        <h3>Semantic matching beats keyword matching</h3>
+        <p>"Machine learning experience" and "ML engineering background" mean the same thing. Cosine similarity over embeddings catches those matches; a keyword diff doesn't. The section-level embeddings gave more granular signal than a single doc-level score.</p>
+      </div>
+      <div class="lesson">
+        <div class="lesson-num">04</div>
+        <h3>Prompt structure determines output structure</h3>
+        <p>Getting GPT-4 to return consistently parseable improvement items required explicit output format instructions. The TITLE / PRIORITY / DETAIL schema made downstream parsing reliable — unstructured prose output was a dead end.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-inner">
+      <p>AI Resume Analyzer — Built with Python, spaCy, OpenAI, FAISS</p>
+      <div class="footer-links">
+        <a href="https://github.com/yourusername/ai-resume-analyzer">GitHub</a>
+        <a href="README.md">README</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <div class="lightbox-close">[ close ]</div>
+  <img id="lightbox-img" src="" alt="">
+</div>
+
+<script>
+  function openLightbox(src) {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+</script>
+</body>
+</html>
